@@ -8,6 +8,8 @@ services:
       CPU_CORES: "max"
       DISK_MINIMUM: "1G"
       GPU: "N"
+      # Keep 6080 in the container; otherwise NAT forwards it to the Windows guest.
+      HOST_PORTS: "6080"
       DISPLAY: "web"
       VNC_PORT: "5900"
       WIDTH: "1280"
@@ -30,5 +32,7 @@ services:
     build: ../mobile
     network_mode: service:windows
     depends_on:
-      - windows
+      windows:
+        condition: service_started
+        restart: true
     restart: unless-stopped

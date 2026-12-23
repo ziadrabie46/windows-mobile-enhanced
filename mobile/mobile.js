@@ -50,7 +50,36 @@ document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>press(b.dataset
 document.querySelectorAll('[data-combo]').forEach(b=>b.onclick=()=>{const [a,z]=b.dataset.combo.split('-');key(a,true);press(z);key(a,false);});
 document.querySelectorAll('[data-hold]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,b.dataset.hold);key(b.dataset.hold,true);};const stop=e=>{const k=held.get(e.pointerId);if(k){key(k,false);held.delete(e.pointerId);}};b.onpointerup=stop;b.onpointercancel=stop;b.onlostpointercapture=stop;});
 window.addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
-function sendText(){if(!connected)return;const input=$('typing');for(const ch of input.value){const n=ch.codePointAt(0);if(n===10)press('enter');else rfb.sendKey(n<=255?n:0x01000000|n);}input.value='';input.focus();}
+// Text is sent as physical key presses (plus Shift), because QEMU ignores the shift state implied by a keysym.
+const US={},AR={};
+function layout(map,rows){for(const [codes,plain,shifted] of rows)codes.forEach((c,i)=>{if(plain[i]&&plain[i]!=='\0')map[plain[i]]??=[c,false];if(shifted[i]&&shifted[i]!=='\0')map[shifted[i]]??=[c,true];});}
+const letters=s=>[...s].map(c=>'Key'+c);
+const DIGITS=[...'1234567890'].map(d=>'Digit'+d).concat('Minus','Equal');
+const TOP=[...letters('QWERTYUIOP'),'BracketLeft','BracketRight'],HOME=[...letters('ASDFGHJKL'),'Semicolon','Quote'],BOTTOM=[...letters('ZXCVBNM'),'Comma','Period','Slash'],EDGE=['Backquote','Backslash'];
+layout(US,[[DIGITS,'1234567890-=','!@#$%^&*()_+'],[TOP,'qwertyuiop[]','QWERTYUIOP{}'],[HOME,"asdfghjkl;'",'ASDFGHJKL:"'],[BOTTOM,'zxcvbnm,./','ZXCVBNM<>?'],[EDGE,'`\\','~|']]);
+// Windows "Arabic (101)" layout. \0 marks keys that produce a two-letter ligature.
+layout(AR,[[DIGITS,'1234567890-=','!@#$%^&*)(_+'],[TOP,'ضصثقفغعهخحجد','\u064e\u064b\u064f\u064c\0إ`÷×؛<>'],[HOME,'شسيبلاتنمكط','\u0650\u064d][\0أـ،/:"'],[BOTTOM,'ئءؤر\0ىةوزظ',"~\u0652}{\0آ',.؟"],[EDGE,'ذ\\','\u0651|']]);
+[...'٠١٢٣٤٥٦٧٨٩'].forEach((c,i)=>AR[c]=['Digit'+i,false]);
+for(const m of [US,AR]){m[' ']=['Space',false];m['\n']=['Enter',false];m['\t']=['Tab',false];}
+const SPECIAL={'\n':0xff0d,'\t':0xff09};
+const USCHAR=Object.fromEntries(Object.entries(US).map(([ch,[code,shift]])=>[code+shift,ch]));
+let sending=false;
+async function sendText(){
+ if(!connected||sending)return;const input=$('typing'),chars=[...input.value];if(!chars.length)return;
+ const arabic=/[\u0600-\u06ff]/.test(input.value),map=arabic?AR:US,instance=rfb;let skipped=0,i=0;
+ sending=true;$('send').disabled=true;
+ try{for(;i<chars.length;i++){
+  if(!connected||rfb!==instance)break;
+  const hit=map[chars[i]];if(!hit){skipped++;continue;}
+  const [code,shift]=hit,ch=USCHAR[code+shift],sym=SPECIAL[ch]??ch.charCodeAt(0);
+  if(shift)key('shift',true);rfb.sendKey(sym,code,true);rfb.sendKey(sym,code,false);if(shift)key('shift',false);
+  await new Promise(r=>setTimeout(r,15));
+ }}finally{sending=false;$('send').disabled=false;}
+ input.value=chars.slice(i).join('');input.focus();
+ if(!connected)return;
+ if(skipped)setStatus('متصل — '+skipped+' حرف لا يمكن كتابته'+(arabic?' (أرسل العربي والإنجليزي كل واحد لوحده)':''));
+ else setStatus(arabic?'متصل — العربي يحتاج لغة ويندوز Arabic (101)':'متصل');
+}
 $('send').onclick=sendText;$('typing').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sendText();}};
 $('toggle').onclick=()=>$('game').classList.toggle('hidden');
 $('reconnect').onclick=()=>connect(true);

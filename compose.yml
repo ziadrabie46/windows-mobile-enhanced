@@ -8,6 +8,8 @@ services:
       CPU_CORES: "${WINDOWS_CPU:-4}"
       DISK_SIZE: "${WINDOWS_DISK:-160G}"
       GPU: "N"
+      # Keep 6080 in the container; otherwise NAT forwards it to the Windows guest.
+      HOST_PORTS: "6080"
       WIDTH: "1280"
       HEIGHT: "720"
     devices:
@@ -28,5 +30,7 @@ services:
     build: ./mobile
     network_mode: service:windows
     depends_on:
-      - windows
+      windows:
+        condition: service_started
+        restart: true
     restart: unless-stopped
