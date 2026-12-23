@@ -1,0 +1,32 @@
+services:
+  windows:
+    image: dockurr/windows
+    container_name: windows
+    environment:
+      VERSION: "11"
+      RAM_SIZE: "${WINDOWS_RAM:-12G}"
+      CPU_CORES: "${WINDOWS_CPU:-4}"
+      DISK_SIZE: "${WINDOWS_DISK:-160G}"
+      GPU: "N"
+      WIDTH: "1280"
+      HEIGHT: "720"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "127.0.0.1:8006:8006"
+      - "127.0.0.1:6080:6080"
+      - "127.0.0.1:3389:3389/tcp"
+      - "127.0.0.1:3389:3389/udp"
+    volumes:
+      - ./windows:/storage
+    restart: always
+    stop_grace_period: 2m
+  mobile:
+    build: ./mobile
+    network_mode: service:windows
+    depends_on:
+      - windows
+    restart: unless-stopped

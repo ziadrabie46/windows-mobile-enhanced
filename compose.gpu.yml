@@ -1,0 +1,9 @@
+# Optional: Linux host must expose a compatible physical GPU render node.
+services:
+  windows:
+    environment:
+      GPU: "Y"
+      VGA: "virtio"
+      VRAM_SIZE: "4G"
+    devices:
+      - /dev/dri

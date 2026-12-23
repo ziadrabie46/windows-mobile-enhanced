@@ -1,0 +1,29 @@
+{
+  "name": "Windows 95",
+  "service": "windows",
+  "containerEnv": {
+    "VERSION": "95"
+  },
+  "forwardPorts": [
+    8006,
+    6080
+  ],
+  "portsAttributes": {
+    "8006": {
+      "label": "Web",
+      "onAutoForward": "notify"
+    },
+    "6080": {
+      "label": "Mobile Windows Controls",
+      "onAutoForward": "notify"
+    }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  },
+  "dockerComposeFile": "../codespaces.yml",
+  "runServices": [
+    "windows",
+    "mobile"
+  ]
+}
