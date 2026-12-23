@@ -3,11 +3,13 @@ services:
     container_name: windows
     image: ghcr.io/dockur/windows
     environment:
-      RAM_SIZE: "${WINDOWS_RAM:-12G}"
+      RAM_SIZE: "${WINDOWS_RAM:-half}"
       DISK_SIZE: "max"
       CPU_CORES: "max"
       DISK_MINIMUM: "1G"
       GPU: "N"
+      DISPLAY: "web"
+      VNC_PORT: "5900"
       WIDTH: "1280"
       HEIGHT: "720"
     devices:
