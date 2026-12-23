@@ -2,6 +2,7 @@ import RFB from './core/rfb.js';
 const $ = id => document.getElementById(id);
 const target=$('rfb'), status=$('status'), cursor=$('cursor'), screen=$('screen');
 let rfb=null, connected=false, point=null, padMode=true, mask=0, dragging=false, gesture=null;
+let retryTimer=null, retries=0; const MAX_RETRIES=8;
 const keys={win:[0xffeb,'MetaLeft'],esc:[0xff1b,'Escape'],tab:[0xff09,'Tab'],enter:[0xff0d,'Enter'],back:[0xff08,'Backspace'],alt:[0xffe9,'AltLeft'],ctrl:[0xffe3,'ControlLeft'],shift:[0xffe1,'ShiftLeft'],space:[32,'Space'],arrowLeft:[0xff51,'ArrowLeft'],arrowUp:[0xff52,'ArrowUp'],arrowDown:[0xff54,'ArrowDown'],arrowRight:[0xff53,'ArrowRight']};
 for(const k of 'wasdef') keys[k]=[k.charCodeAt(0),'Key'+k.toUpperCase()];
 const held=new Map();
@@ -9,13 +10,14 @@ function setStatus(t){status.textContent=t;}
 function key(k,down){if(!connected||!keys[k])return;const [sym,code]=keys[k];rfb.sendKey(sym,code,down);}
 function press(k){key(k,true);key(k,false);}
 function release(){for(const [id,k] of held){key(k,false);held.delete(id);}if(mask){mask=0;mouse();}dragging=false;$('drag').classList.remove('active');gesture=null;}
-function connect(){
+function connect(manual=false){
+ clearTimeout(retryTimer); if(manual) retries=0;
  release();if(rfb){try{rfb.disconnect();}catch{}}
  connected=false;point=null;cursor.style.display='none';target.replaceChildren();setStatus('جاري الاتصال بالويندوز…');
  const ws=new URL('websockify',location.href);ws.protocol=location.protocol==='https:'?'wss:':'ws:';
  const instance=new RFB(target,ws.href);rfb=instance;instance.scaleViewport=true;instance.resizeSession=false;instance.clipViewport=false;instance.qualityLevel=5;instance.compressionLevel=6;
- instance.addEventListener('connect',()=>{if(rfb!==instance)return;connected=true;setStatus('متصل');});
- instance.addEventListener('disconnect',e=>{if(rfb!==instance)return;connected=false;held.clear();mask=0;dragging=false;$('drag').classList.remove('active');setStatus(e.detail.clean?'انقطع الاتصال — اضغط اتصال':'تعذر الاتصال — انتظر إقلاع الويندوز واضغط اتصال');});
+ instance.addEventListener('connect',()=>{if(rfb!==instance)return;connected=true;retries=0;clearTimeout(retryTimer);setStatus('متصل');});
+ instance.addEventListener('disconnect',e=>{if(rfb!==instance)return;connected=false;held.clear();mask=0;dragging=false;$('drag').classList.remove('active');if(retries<MAX_RETRIES&&!document.hidden){retries++;const delay=Math.min(15000,2000*retries);setStatus('ويندوز غير جاهز — إعادة اتصال '+retries+'/'+MAX_RETRIES+' خلال '+Math.round(delay/1000)+' ث');retryTimer=setTimeout(()=>connect(false),delay);}else setStatus('تعذر الاتصال — تأكد من إقلاع ويندوز على 8006 ثم اضغط اتصال');});
  instance.addEventListener('credentialsrequired',()=>{const password=prompt('كلمة مرور VNC');if(password!==null)instance.sendCredentials({password});else instance.disconnect();});
  instance.addEventListener('securityfailure',()=>setStatus('فشل التحقق من الاتصال'));
 }
@@ -51,6 +53,6 @@ window.addEventListener('blur',release);document.addEventListener('visibilitycha
 function sendText(){if(!connected)return;const input=$('typing');for(const ch of input.value){const n=ch.codePointAt(0);if(n===10)press('enter');else rfb.sendKey(n<=255?n:0x01000000|n);}input.value='';input.focus();}
 $('send').onclick=sendText;$('typing').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sendText();}};
 $('toggle').onclick=()=>$('game').classList.toggle('hidden');
-$('reconnect').onclick=connect;
+$('reconnect').onclick=()=>connect(true);
 $('full').onclick=()=>{const yes=document.body.classList.toggle('fullscreen');$('full').textContent=yes?'إظهار الأزرار':'ملء الشاشة';};
-connect();
+connect(false);
